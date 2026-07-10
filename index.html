@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f1115">
+    <meta name="screen-orientation" content="portrait">
+    <meta name="x5-orientation" content="portrait">
+    <meta name="x5-page-mode" content="app">
+    <meta name="browsermode" content="application">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/icon.svg">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        bg: '#0f1115',
+                        surface: '#1a1d23',
+                        surface2: '#222732',
+                        border: '#2a2f3a',
+                        muted: '#9aa0aa',
+                        accent: '#0a84ff',
+                        accent2: '#30d158',
+                        amber: '#ffd60a',
+                        danger: '#ff453a'
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="css/style.css">
+    <title>BarberHub</title>
+</head>
+<body class="bg-bg text-[#e6e8ec]">
+    <div id="orientation-blocker">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-16 h-16 mb-4 opacity-60"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="17" x2="12" y2="19"/></svg>
+        <div>Putar ponsel ke mode potret</div>
+        <div class="text-sm text-muted mt-2">Rotate your phone to portrait mode</div>
+    </div>
+    <div id="app" class="mx-auto w-full" style="max-width:560px">
+        <!-- Loading Skeleton -->
+        <div v-if="state.loading" class="min-h-screen p-4 space-y-4 animate-pulse">
+            <div class="flex items-center justify-between">
+                <div class="h-6 bg-surface2 rounded-xl w-32"></div>
+                <div class="w-[38px] h-[38px] bg-surface2 rounded-full"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="h-20 bg-surface2 rounded-xl"></div>
+                <div class="h-20 bg-surface2 rounded-xl"></div>
+                <div class="h-20 bg-surface2 rounded-xl"></div>
+                <div class="h-20 bg-surface2 rounded-xl"></div>
+            </div>
+            <div class="h-4 bg-surface2 rounded-xl w-28"></div>
+            <div class="space-y-2">
+                <div class="h-20 bg-surface2 rounded-xl"></div><div class="h-20 bg-surface2 rounded-xl"></div>
+                <div class="h-20 bg-surface2 rounded-xl"></div>
+            </div>
+            <div id="initError" class="text-danger text-xs mt-2 hidden text-center"></div>
+        </div>
+
+        <!-- Auth Screen -->
+        <div v-if="!state.loading && !state.session" class="min-h-screen flex flex-col justify-center px-8 py-12">
+            <div class="text-center mb-6">
+                <div class="text-4xl font-extrabold">
+                    <span class="bg-gradient-to-r from-accent to-accent2 bg-clip-text text-transparent">BarberHub</span>
+                </div>
+                <p class="text-muted text-sm mt-1">{{ authHint }}</p>
+            </div>
+            <form @submit.prevent="handleAuth" class="space-y-3">
+                <input v-if="authMode==='register'" v-model="authName" type="text" placeholder="Nama"
+                    class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none placeholder:text-muted">
+                <input v-model="authPhone" type="tel" placeholder="Nomor HP (contoh: 08123456789)" required
+                    class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none placeholder:text-muted">
+                <input v-model="authPassword" type="password" placeholder="Password (min 4 karakter)" required
+                    class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none placeholder:text-muted">
+                <input v-if="authMode==='register'" v-model="authConfirm" type="password" placeholder="Ulangi Password"
+                    class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none placeholder:text-muted">
+                <button type="submit"
+                    class="w-full py-3.5 rounded-xl bg-accent text-white font-semibold text-base border-0 cursor-pointer active:scale-[.98] transition-transform">
+                    {{ authMode === 'login' ? 'Masuk' : 'Daftar' }}
+                </button>
+            </form>
+            <div v-if="authMode==='login'" class="text-center text-xs text-muted mt-3">Demo: admin / admin</div>
+            <button @click="toggleAuthMode"
+                class="w-full py-3 rounded-xl bg-transparent border border-border text-[#e6e8ec] mt-3 cursor-pointer">
+                {{ authMode === 'login' ? 'Belum punya akun? Daftar' : 'Sudah punya akun? Masuk' }}
+            </button>
+        </div>
+
+        <!-- Main App with Templates -->
+        <template v-if="!state.loading && state.session">
+            <!-- Top Bar -->
+            <div class="fixed top-0 left-0 right-0 max-w-[560px] mx-auto z-20 flex items-center justify-between px-4 pt-[calc(14px+env(safe-area-inset-top))] pb-3.5 bg-gradient-to-b from-[rgba(15,17,21,.96)] to-[rgba(15,17,21,.82)] backdrop-blur border-b border-border">
+                <div>
+                    <div class="text-lg font-bold">{{ state.settings.shopName || 'BarberHub' }}</div>
+                    <div v-if="state.currentScreen==='dashboardScreen'" class="text-xs text-muted">{{ todayDisplay }}</div>
+                </div>
+                <button @click="go('accountScreen')"
+                    class="w-[38px] h-[38px] rounded-full bg-surface2 border border-border text-[#e6e8ec] text-base font-bold flex items-center justify-center cursor-pointer active:scale-95">
+                    {{ sessionInitial }}
+                </button>
+            </div>
+
+            <!-- Dashboard -->
+            <div v-if="state.currentScreen==='dashboardScreen'" class="min-h-screen pt-[72px] pb-[78px] px-4">
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div class="bg-surface p-3.5 rounded-xl border border-border"><div class="text-xs text-muted">Pendapatan Hari Ini</div><div class="text-xl font-bold text-accent">{{ Utils.formatRp(dashIncome) }}</div></div>
+                    <div class="bg-surface p-3.5 rounded-xl border border-border"><div class="text-xs text-muted">Selesai</div><div class="text-xl font-bold text-accent2">{{ dashDone }}</div></div>
+                    <div class="bg-surface p-3.5 rounded-xl border border-border"><div class="text-xs text-muted">Antrean</div><div class="text-xl font-bold text-amber">{{ dashWaiting }}</div></div>
+                    <div class="bg-surface p-3.5 rounded-xl border border-border"><div class="text-xs text-muted">Belum Lunas</div><div class="text-xl font-bold text-danger">{{ dashUnpaid }}</div></div>
+                </div>
+                <h3 class="text-xs text-muted uppercase tracking-wide mb-2.5 mt-4">Antrean Menunggu</h3>
+                <div v-if="waitingList.length===0" class="text-muted text-center py-5 text-sm">Belum ada antrean.</div>
+                <div v-for="b in waitingList" :key="b.id" class="bg-surface mb-2.5 p-3 rounded-xl border border-border border-l-4 border-l-accent">
+                    <div class="font-semibold">{{ svcName(b.serviceId) }}</div>
+                    <div class="text-sm text-muted mt-0.5">{{ b.customerPhone }} - {{ b.time }}<span v-if="b.barberId"> - {{ barName(b.barberId) }}</span></div>
+                    <div v-if="b.note" class="text-xs text-muted mt-1">Catatan: {{ b.note }}</div>
+                    <div class="flex flex-wrap gap-2 mt-2.5">
+                        <button @click="doComplete(b.id)" class="px-3.5 py-2.5 rounded-xl bg-accent2 text-white text-sm font-semibold border-0 cursor-pointer active:scale-95">Selesai</button>
+                        <button @click="doCancel(b.id)" class="px-3.5 py-2.5 rounded-xl bg-danger text-white text-sm font-semibold border-0 cursor-pointer active:scale-95">Batal</button>
+                        <button @click="editBook(b.id)" class="px-3.5 py-2.5 rounded-xl bg-surface2 text-[#e6e8ec] text-sm border border-border cursor-pointer active:scale-95">Edit</button>
+                        <button @click="doDelete(b.id)" class="px-3.5 py-2.5 rounded-xl bg-danger text-white text-sm border-0 cursor-pointer active:scale-95">Hapus</button>
+                        <button @click="doShare(b)" class="px-3.5 py-2.5 rounded-xl bg-surface2 text-[#e6e8ec] text-sm border border-border cursor-pointer active:scale-95">Bagikan</button>
+                    </div>
+                </div>
+                <button @click="go('bookingScreen')" class="fixed bottom-[90px] right-4 w-11 h-11 rounded-full bg-accent text-white text-2xl shadow-lg border-0 cursor-pointer flex items-center justify-center z-30 active:scale-95">+</button>
+            </div>
+
+            <!-- Schedule -->
+            <div v-if="state.currentScreen==='scheduleScreen'" class="min-h-screen pt-[72px] pb-[78px] px-4">
+                <input type="date" v-model="schedDate" @change="loadSchedule"
+                    class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base mb-4 focus:border-accent focus:outline-none">
+                <div v-if="schedList.length===0" class="text-muted text-center py-5 text-sm">Tidak ada booking di tanggal ini.</div>
+                <div v-for="b in schedList" :key="b.id" :class="['bg-surface mb-2.5 p-3 rounded-xl border border-border border-l-4', b.status==='done'?'border-l-accent2':(b.status==='cancel'?'border-l-danger opacity-60':'border-l-accent')]">
+                    <div class="font-semibold">{{ svcName(b.serviceId) }} <span v-html="stBadge(b.status)"></span></div>
+                    <div class="text-sm text-muted mt-0.5">{{ b.customerPhone }} - {{ b.time }}<span v-if="b.barberId"> - {{ barName(b.barberId) }}</span></div>
+                    <div v-if="b.note" class="text-xs text-muted mt-1">Catatan: {{ b.note }}</div>
+                    <div class="flex flex-wrap gap-2 mt-2.5">
+                        <button v-if="b.status==='waiting'" @click="doComplete(b.id)" class="px-3.5 py-2.5 rounded-xl bg-accent2 text-white text-sm font-semibold border-0 cursor-pointer">Selesai</button>
+                        <button v-if="b.status==='waiting'" @click="doCancel(b.id)" class="px-3.5 py-2.5 rounded-xl bg-danger text-white text-sm border-0 cursor-pointer">Batal</button>
+                        <button @click="editBook(b.id)" class="px-3.5 py-2.5 rounded-xl bg-surface2 text-[#e6e8ec] text-sm border border-border cursor-pointer">Edit</button>
+                        <button @click="doDelete(b.id)" class="px-3.5 py-2.5 rounded-xl bg-danger text-white text-sm border-0 cursor-pointer">Hapus</button>
+                    </div>
+                </div>
+                <div v-for="b in schedList" :key="'pay-'+b.id">
+                    <div v-if="b.status==='done'" class="flex items-center gap-2 -mt-2 mb-3 ml-2 flex-wrap">
+                        <span :class="['text-xs font-semibold px-2 py-0.5 rounded', b.free?'bg-green-900/30 text-accent2':(b.paid?'bg-green-900/30 text-accent2':'bg-red-900/30 text-danger')]">{{ b.free ? 'Gratis (Loyalty)' : (b.paid ? 'Lunas ('+(b.method||'Tunai')+')' : 'Belum') }}</span>
+                        <template v-if="!b.free">
+                            <button @click="doUpdatePay(b.id, !b.paid, b.method||'Tunai')" :class="['text-xs px-3 py-1.5 rounded-xl border cursor-pointer', b.paid?'bg-surface2 text-muted border-border':'bg-accent2 text-white border-accent2']">{{ b.paid ? 'Tandai Belum' : 'Tandai Lunas' }}</button>
+                            <select v-model="b.method" @change="doUpdatePay(b.id, b.paid, b.method||'Tunai')" class="text-xs px-2 py-1.5 rounded-xl bg-surface border border-border text-[#e6e8ec] cursor-pointer max-w-[110px]">
+                                <option v-for="m in payMethods" :key="m" :value="m">{{ m }}</option>
+                            </select>
+                        </template>
+                    </div>
+                </div>
+                <button @click="go('bookingScreen')" class="fixed bottom-[90px] right-4 w-11 h-11 rounded-full bg-accent text-white text-2xl shadow-lg border-0 cursor-pointer flex items-center justify-center z-30 active:scale-95">+</button>
+            </div>
+
+            <!-- Reports -->
+            <div v-if="state.currentScreen==='reportsScreen'" class="min-h-screen pt-[72px] pb-[78px] px-4">
+                <div class="flex gap-1.5 mb-3.5 flex-wrap">
+                    <button v-for="p in periods" :key="p.val" @click="setPeriod(p.val)" :class="['flex-1 min-w-[70px] px-2.5 py-2.5 rounded-xl text-sm border cursor-pointer', reportPeriod===p.val?'bg-accent text-white border-accent':'bg-surface text-muted border-border']">{{ p.lbl }}</button>
+                </div>
+                <div v-if="reportShowCustom" class="flex gap-2 mb-3">
+                    <input type="date" v-model="reportFrom" class="flex-1 px-3 py-2.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-sm">
+                    <input type="date" v-model="reportTo" class="flex-1 px-3 py-2.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div class="bg-surface p-3.5 rounded-xl border border-border"><div class="text-xs text-muted">Pendapatan</div><div class="text-xl font-bold text-accent">{{ Utils.formatRp(reportData.income) }}</div></div>
+                    <div class="bg-surface p-3.5 rounded-xl border border-border"><div class="text-xs text-muted">Transaksi</div><div class="text-xl font-bold text-accent2">{{ reportData.count }}</div></div>
+                    <div class="bg-surface p-3.5 rounded-xl border border-border"><div class="text-xs text-muted">Rata-rata</div><div class="text-xl font-bold text-amber">{{ Utils.formatRp(reportData.avg) }}</div></div>
+                    <div class="bg-surface p-3.5 rounded-xl border border-border"><div class="text-xs text-muted">Belum Lunas</div><div class="text-xl font-bold text-danger">{{ Utils.formatRp(reportData.unpaid) }}</div></div>
+                </div>
+                <h3 class="text-xs text-muted uppercase tracking-wide mb-2.5">Grafik Harian</h3>
+                <div class="flex items-end gap-1.5 h-[140px] bg-surface border border-border rounded-xl p-3 overflow-x-auto">
+                    <div v-for="d in reportData.dates" :key="d" class="flex flex-col justify-end items-center h-full min-w-0 flex-1">
+                        <div class="w-full rounded-t-md transition-all duration-300" :style="{height:chartH(d)+'%',background:'linear-gradient(180deg,#0a84ff,rgba(10,132,255,0.4))'}" :title="d+': '+Utils.formatRp(reportData.daily[d]||0)"></div>
+                        <div class="text-[9px] text-muted mt-1 truncate w-full text-center">{{ d.slice(5) }}</div>
+                    </div>
+                </div>
+                <h3 class="text-xs text-muted uppercase tracking-wide mb-2.5 mt-4">Rincian Pembayaran</h3>
+                <div class="flex gap-2 mb-3">
+                    <select v-model="reportPayFilter" class="flex-1 px-3 py-2.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-sm cursor-pointer">
+                        <option value="all">Semua metode</option>
+                        <option v-for="m in payMethods" :key="m" :value="m">{{ m }}</option>
+                    </select>
+                </div>
+                <div v-if="reportUnpaidFilt.length>0" class="mb-4">
+                    <div class="text-sm text-muted mb-2">Belum Lunas ({{ reportUnpaidFilt.length }})</div>
+                    <div v-for="b in reportUnpaidFilt" :key="b.id" class="bg-surface p-3 rounded-xl border border-border mb-2 border-l-4 border-l-danger">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="font-semibold text-sm">{{ svcName(b.serviceId) }}</div>
+                                <div class="text-xs text-muted mt-0.5">{{ b.customerPhone }} - {{ b.date }} {{ b.time }}</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="font-bold text-danger text-sm">{{ Utils.formatRp(b.price) }}</div>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 mt-2">
+                            <button @click="doUpdatePay(b.id, true, b.method||'Tunai')" class="text-xs px-3 py-1.5 rounded-xl bg-accent2 text-white border-0 cursor-pointer flex items-center gap-1"><span v-html="ICONS.check"></span>Bayar</button>
+                            <select v-model="b.method" @change="doUpdatePay(b.id, true, b.method||'Tunai')" class="text-xs px-2 py-1.5 rounded-xl bg-surface border border-border text-[#e6e8ec] cursor-pointer max-w-[110px]">
+                                <option v-for="m in payMethods" :key="m" :value="m">{{ m }}</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <h3 class="text-xs text-muted uppercase tracking-wide mb-2.5 mt-4">Per Barber & Komisi</h3>
+                <div v-if="Object.keys(reportData.barbers).length===0" class="text-muted text-center py-5 text-sm">Tidak ada data.</div>
+                <div v-for="(bb,id) in reportData.barbers" :key="id" class="bg-surface p-3 rounded-xl border border-border mb-2 flex justify-between items-center">
+                    <div><div class="font-semibold">{{ bb.name }}</div><div class="text-xs text-muted">{{ bb.count }} transaksi</div></div>
+                    <div class="text-right"><div class="font-bold">{{ Utils.formatRp(bb.income) }}</div><div class="text-xs text-muted">Komisi: {{ Utils.formatRp(bb.commission) }}</div></div>
+                </div>
+                <button @click="doExport" class="w-full py-3 rounded-xl bg-surface2 text-[#e6e8ec] border border-border cursor-pointer mt-3">Export CSV</button>
+            </div>
+
+            <!-- Customers -->
+            <div v-if="state.currentScreen==='customersScreen'" class="min-h-screen pt-[72px] pb-[78px] px-4">
+                <input v-model="custSearch" type="search" placeholder="Cari nomor / nama..."
+                    class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base mb-4 focus:border-accent focus:outline-none">
+                <div v-for="c in filteredCust" :key="c.phone" class="bg-surface p-3 rounded-xl border border-border mb-2 flex justify-between items-center">
+                    <div>
+                        <div class="font-semibold">{{ c.name || c.phone }}</div>
+                        <div v-if="c.name" class="text-xs text-muted">{{ c.phone }}</div>
+                        <div class="text-xs text-muted mt-1">{{ c.visitCount||0 }} kunjungan - {{ c.favServiceId ? svcName(c.favServiceId) : '-' }}</div>
+                        <div><span v-if="getLoyal(c).freeAvailable" class="text-xs px-2 py-0.5 rounded bg-green-900/30 text-accent2">1 Gratis</span><span v-else class="text-xs px-2 py-0.5 rounded bg-yellow-900/30 text-amber">Stempel {{ getLoyal(c).stamps }}/10</span></div>
+                    </div>
+                    <button @click="viewCust(c.phone)" class="px-3 py-2 rounded-xl bg-surface2 text-[#e6e8ec] text-sm border border-border cursor-pointer">Detail</button>
+                </div>
+                <div v-if="filteredCust.length===0" class="text-muted text-center py-5 text-sm">Belum ada pelanggan.</div>
+            </div>
+
+            <!-- Booking Form -->
+            <div v-if="state.currentScreen==='bookingScreen'" class="min-h-screen pt-[72px] pb-[78px] px-4">
+                <form @submit.prevent="submitBook" class="space-y-3">
+                    <input v-model="bkPhone" list="custList" type="tel" placeholder="Nomor HP Pelanggan" required
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                    <datalist id="custList"><option v-for="c in state.customers" :key="c.phone" :value="c.phone" :label="c.name?c.name+' ('+c.phone+')':''"></option></datalist>
+                    <select v-model="bkService" required
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                        <option value="" disabled>Pilih Layanan</option><option v-for="s in state.services" :key="s.id" :value="s.id">{{ s.name }} - {{ Utils.formatRp(s.price) }}</option>
+                    </select>
+                    <label class="text-xs text-muted font-semibold block">Request Barber</label>
+                    <select v-model="bkBarber" required
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                        <option value="" disabled>Pilih Barber</option><option v-for="b in state.barbers" :key="b.id" :value="b.id">{{ b.name }}</option>
+                    </select>
+                    <input v-model="bkDate" type="date" required
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                    <select v-model="bkTime" required
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                        <option v-for="t in timeSlots" :key="t" :value="t">{{ t }}</option>
+                    </select>
+                    <input v-model="bkNote" type="text" placeholder="Catatan (opsional)"
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                    <button type="submit" class="w-full py-3.5 rounded-xl bg-accent text-white font-semibold text-base border-0 cursor-pointer active:scale-95">{{ isEditing ? 'Update Booking' : 'Buat Booking' }}</button>
+                </form>
+                <div class="mt-4 p-3.5 bg-surface rounded-xl border border-border">
+                    <label class="text-xs text-muted font-semibold block mb-2">Bagikan Link Booking</label>
+                    <div class="flex gap-2"><input :value="bookLink" readonly @click="$event.target.select()" class="flex-1 px-3 py-2.5 rounded-xl bg-surface2 border border-border text-muted text-sm"><button @click="copyLink" class="px-3 py-2.5 rounded-xl bg-accent text-white text-sm border-0 cursor-pointer">Salin</button></div>
+                    <button @click="shareWA" class="w-full py-2.5 rounded-xl bg-surface2 text-[#e6e8ec] border border-border cursor-pointer mt-2 text-sm">Bagikan ke WhatsApp</button>
+                </div>
+                <button @click="go('dashboardScreen')" class="w-full py-3 rounded-xl bg-transparent border border-border text-[#e6e8ec] mt-3 cursor-pointer">Kembali</button>
+            </div>
+
+            <!-- Customer Detail -->
+            <div v-if="state.currentScreen==='customerDetailScreen'" class="min-h-screen pt-[72px] pb-[78px] px-4">
+                <div class="bg-surface p-4 rounded-xl border border-border mb-4">
+                    <input v-model="custDetName" type="text" placeholder="Nama (opsional)"
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface2 border border-border text-[#e6e8ec] text-base mb-2 focus:border-accent focus:outline-none">
+                    <div class="text-sm text-muted mb-2">{{ custDetPhone }} - {{ custDetVisit }} kunjungan - terakhir {{ custDetLast }}</div>
+                    <div class="mb-2"><span v-if="custDetFree" class="text-xs px-2 py-0.5 rounded bg-green-900/30 text-accent2">1 Gratis tersedia</span><span v-else class="text-xs px-2 py-0.5 rounded bg-yellow-900/30 text-amber">Stempel {{ custDetStamps }}/10</span></div>
+                    <textarea v-model="custDetNote" placeholder="Catatan pelanggan (opsional)" class="w-full px-4 py-3.5 rounded-xl bg-surface2 border border-border text-[#e6e8ec] text-base mb-2 focus:border-accent focus:outline-none" rows="2"></textarea>
+                    <button @click="saveCustDet" class="w-full py-2.5 rounded-xl bg-surface2 text-[#e6e8ec] border border-border cursor-pointer">Simpan</button>
+                </div>
+                <h3 class="text-xs text-muted uppercase tracking-wide mb-2.5">Riwayat</h3>
+                <div v-for="b in custDetHist" :key="b.id" :class="['bg-surface p-3 rounded-xl border border-border mb-2 border-l-4',b.status==='done'?'border-l-accent2':'border-l-accent']">
+                    <div class="font-semibold">{{ svcName(b.serviceId) }}</div>
+                    <div class="text-xs text-muted mt-0.5">{{ Utils.fmtDate(b.date) }} {{ b.time }} - {{ b.status==='done'?(b.paid?'Lunas':'Belum'):'Menunggu' }}</div>
+                </div>
+                <div v-if="custDetHist.length===0" class="text-muted text-center py-5 text-sm">Belum ada riwayat.</div>
+                <button @click="bookForCust" class="w-full py-3 rounded-xl bg-accent text-white font-semibold border-0 cursor-pointer mt-2">Booking untuk ini</button>
+                <button @click="go('customersScreen')" class="w-full py-3 rounded-xl bg-transparent border border-border text-[#e6e8ec] mt-2 cursor-pointer">Kembali</button>
+            </div>
+
+            <!-- Manage Services -->
+            <div v-if="state.currentScreen==='manageServicesScreen'" class="min-h-screen pt-[72px] pb-[78px] px-4">
+                <form @submit.prevent="saveSvc" class="space-y-3 mb-4">
+                    <input v-model="svcFormName" type="text" placeholder="Nama Layanan" required
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                    <input v-model="svcPrice" type="number" placeholder="Harga" required
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                    <input v-model="svcDuration" type="number" placeholder="Durasi (menit)" required
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                    <input v-model="svcComm" type="number" placeholder="Komisi Barber (%)" min="0" max="100"
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                    <label class="flex items-center gap-2 text-sm text-[#e6e8ec]"><input type="checkbox" v-model="svcLoyalty" class="accent-accent2 w-4 h-4"> Ikut program loyalty (stempel)</label>
+                    <button type="submit" class="w-full py-3.5 rounded-xl bg-accent text-white font-semibold border-0 cursor-pointer">{{ editingSvc ? 'Update' : 'Simpan' }}</button>
+                </form>
+                <div v-for="s in state.services" :key="s.id" class="bg-surface p-3 rounded-xl border border-border mb-2 flex justify-between items-center">
+                    <div><div class="font-semibold">{{ s.name }} <span v-if="s.loyalty" class="text-xs px-2 py-0.5 rounded bg-yellow-900/30 text-amber">Loyalty</span></div><div class="text-xs text-muted">{{ Utils.formatRp(s.price) }} - {{ s.duration }} mnt - Komisi: {{ s.commissionPercent||0 }}%</div></div>
+                    <div class="flex gap-1"><button @click="editSvc(s)" class="px-2.5 py-1.5 rounded-xl bg-surface2 text-[#e6e8ec] text-xs border border-border cursor-pointer">Edit</button><button @click="delSvc(s.id)" class="px-2.5 py-1.5 rounded-xl bg-danger text-white text-xs border-0 cursor-pointer">Hapus</button></div>
+                </div>
+                <div v-if="state.services.length===0" class="text-muted text-center py-5 text-sm">Belum ada layanan.</div>
+                <button @click="go('settingsScreen')" class="w-full py-3 rounded-xl bg-transparent border border-border text-[#e6e8ec] mt-3 cursor-pointer">Kembali</button>
+            </div>
+
+            <!-- Manage Barbers -->
+            <div v-if="state.currentScreen==='manageBarbersScreen'" class="min-h-screen pt-[72px] pb-[78px] px-4">
+                <form @submit.prevent="saveBar" class="space-y-3 mb-4">
+                    <input v-model="barFormName" type="text" placeholder="Nama Barber" required
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                    <input v-model="barPhone" type="tel" placeholder="Nomor HP"
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                    <input v-model="barComm" type="number" placeholder="Komisi (%)" min="0" max="100"
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface border border-border text-[#e6e8ec] text-base focus:border-accent focus:outline-none">
+                    <button type="submit" class="w-full py-3.5 rounded-xl bg-accent text-white font-semibold border-0 cursor-pointer">{{ editingBar ? 'Update' : 'Simpan' }}</button>
+                </form>
+                <div v-for="b in state.barbers" :key="b.id" class="bg-surface p-3 rounded-xl border border-border mb-2 flex justify-between items-center">
+                    <div>
+                        <div class="font-semibold">{{ b.name }}</div>
+                        <div class="text-xs text-muted">{{ b.phone||'-' }} - Komisi: {{ b.commissionPercent||0 }}%</div>
+                        <img v-if="getBP(b.id)" :src="getBP(b.id)" class="w-12 h-12 rounded-full object-cover mt-1 border border-border">
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-xs text-muted cursor-pointer px-2 py-1 rounded-xl bg-surface2 border border-border text-center"><input type="file" accept="image/*" @change="uploadBP(b.id,$event)" class="hidden">Foto</label>
+                        <button @click="editBar(b)" class="px-2.5 py-1.5 rounded-xl bg-surface2 text-[#e6e8ec] text-xs border border-border cursor-pointer">Edit</button>
+                        <button @click="delBar(b.id)" class="px-2.5 py-1.5 rounded-xl bg-danger text-white text-xs border-0 cursor-pointer">Hapus</button>
+                    </div>
+                </div>
+                <div v-if="state.barbers.length===0" class="text-muted text-center py-5 text-sm">Belum ada barber.</div>
+                <button @click="go('settingsScreen')" class="w-full py-3 rounded-xl bg-transparent border border-border text-[#e6e8ec] mt-3 cursor-pointer">Kembali</button>
+            </div>
+
+            <!-- Settings -->
+            <div v-if="state.currentScreen==='settingsScreen'" class="min-h-screen pt-[72px] pb-[78px] px-4">
+                <div class="bg-surface p-4 rounded-xl border border-border mb-3">
+                    <label class="text-xs text-muted mb-1 block">Nama Toko</label>
+                    <input v-model="shopNameInput" type="text" placeholder="BarberHub"
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface2 border border-border text-[#e6e8ec] text-base mb-2 focus:border-accent focus:outline-none">
+                    <button @click="saveShop" class="w-full py-2.5 rounded-xl bg-surface2 text-[#e6e8ec] border border-border cursor-pointer">Simpan Nama</button>
+                </div>
+                <div class="bg-surface p-4 rounded-xl border border-border mb-3">
+                    <label class="text-xs text-muted mb-1 block">Foto Toko (max 1)</label>
+                    <img v-if="getSP()" :src="getSP()" class="w-24 h-24 rounded-xl object-cover mb-2 border border-border">
+                    <label class="block text-center py-2.5 rounded-xl bg-surface2 text-muted text-sm border border-border cursor-pointer"><input type="file" accept="image/*" @change="uploadSP($event)" class="hidden">{{ getSP() ? 'Ganti Foto' : 'Upload Foto' }}</label>
+                </div>
+                <div class="bg-surface p-4 rounded-xl border border-border mb-3">
+                    <label class="text-xs text-muted mb-1 block">Kelola User (Admin & Barber)</label>
+                    <input v-model="newUName" type="text" placeholder="Nama Barber"
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface2 border border-border text-[#e6e8ec] text-base mb-2 focus:border-accent focus:outline-none">
+                    <input v-model="newUPhone" type="tel" placeholder="Nomor HP"
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface2 border border-border text-[#e6e8ec] text-base mb-2 focus:border-accent focus:outline-none">
+                    <input v-model="newUPwd" type="password" placeholder="Password"
+                        class="w-full px-4 py-3.5 rounded-xl bg-surface2 border border-border text-[#e6e8ec] text-base mb-2 focus:border-accent focus:outline-none">
+                    <button @click="addUser" class="w-full py-2.5 rounded-xl bg-surface2 text-[#e6e8ec] border border-border cursor-pointer">Tambah Barber</button>
+                    <div v-for="u in state.users" :key="u.id" class="flex justify-between items-center mt-2 p-2 bg-surface2 rounded-lg">
+                        <div><span class="text-sm font-semibold">{{ u.name }}</span><span :class="['text-xs px-1.5 py-0.5 rounded ml-1',u.role==='admin'?'bg-green-900/30 text-accent2':'bg-yellow-900/30 text-amber']">{{ u.role }}</span><div class="text-xs text-muted">{{ u.phone }}</div></div>
+                        <button v-if="state.session && u.id!==state.session.id" @click="delUser(u.id)" class="px-2 py-1 rounded-xl bg-danger text-white text-xs border-0 cursor-pointer">Hapus</button><span v-else class="text-xs text-muted">Anda</span>
+                    </div>
+                </div>
+                <button @click="go('manageServicesScreen')" class="w-full py-3 rounded-xl bg-surface text-[#e6e8ec] border border-border cursor-pointer mb-2">Kelola Layanan</button>
+                <button @click="go('manageBarbersScreen')" class="w-full py-3 rounded-xl bg-surface text-[#e6e8ec] border border-border cursor-pointer mb-4">Kelola Barber</button>
+                <hr class="border-border mb-4">
+                <button @click="doBackup" class="w-full py-3 rounded-xl bg-surface2 text-[#e6e8ec] border border-border cursor-pointer mb-2">Export Data (Backup JSON)</button>
+                <label class="block w-full py-3 rounded-xl bg-surface2 text-[#e6e8ec] border border-border cursor-pointer text-center mb-2"><input type="file" accept="application/json" @change="doRestore($event)" class="hidden">Import Data</label>
+                <button @click="doReset" class="w-full py-3 rounded-xl bg-danger text-white border-0 cursor-pointer mb-4">Reset / Hapus Semua Data</button>
+                <hr class="border-border mb-4">
+                <button @click="logout" class="w-full py-3 rounded-xl bg-transparent border border-border text-[#e6e8ec] cursor-pointer">Keluar</button>
+            </div>
+
+            <!-- Account -->
+            <div v-if="state.currentScreen==='accountScreen'" class="min-h-screen pt-[72px] pb-[78px] px-4">
+                <div class="bg-surface p-4 rounded-xl border border-border text-center mb-4">
+                    <div class="w-[72px] h-[72px] rounded-full bg-gradient-to-br from-accent to-accent2 text-white text-3xl font-extrabold flex items-center justify-center mx-auto mb-3">{{ sessionInitial }}</div>
+                    <h3 class="text-lg font-bold">{{ state.session?.name }}</h3><span :class="['text-xs px-2 py-0.5 rounded inline-block mt-1',state.session?.role==='admin'?'bg-green-900/30 text-accent2':'bg-yellow-900/30 text-amber']">{{ state.session?.role }}</span>
+                    <p class="text-sm text-muted mt-1">{{ state.session?.phone }}</p>
+                </div>
+                <button @click="logout" class="w-full py-3 rounded-xl bg-danger text-white border-0 cursor-pointer mb-2">Keluar</button>
+                <button @click="go(prevScreen)" class="w-full py-3 rounded-xl bg-transparent border border-border text-[#e6e8ec] cursor-pointer">Kembali</button>
+            </div>
+
+            <!-- Bottom Navigation -->
+            <nav class="fixed bottom-0 left-0 right-0 max-w-[560px] mx-auto z-20 bg-surface border-t border-border flex justify-around pt-2 pb-[calc(8px+env(safe-area-inset-bottom))]">
+                <button v-for="tab in navTabs" :key="tab.id" @click="go(tab.id)" :class="['flex-1 bg-transparent flex flex-col items-center gap-0.5 pt-1 pb-0.5 text-sm border-0 cursor-pointer',state.currentScreen===tab.id?'text-accent':'text-muted']">
+                    <span v-html="tab.icon"></span><span class="text-[10px] font-semibold">{{ tab.label }}</span>
+                </button>
+            </nav>
+        </template>
+
+        <!-- Offline Indicator -->
+        <div v-if="!state.isOnline && state.session" class="fixed top-0 left-0 right-0 max-w-[560px] mx-auto z-50 bg-amber text-[#1a1a1a] text-center py-2 text-sm font-semibold">Offline - data tersimpan lokal</div>
+
+        <!-- Toast -->
+        <div v-if="state.toast" class="fixed left-1/2 -translate-x-1/2 bottom-[90px] z-60 bg-surface2 text-[#e6e8ec] px-4 py-2.5 rounded-2xl border border-border text-sm shadow-lg">{{ state.toast }}</div>
+    </div>
+
+    <script src="js/utils.js"></script>
+    <script src="js/db.js"></script>
+    <script src="js/compress.js"></script>
+    <script src="js/sync.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

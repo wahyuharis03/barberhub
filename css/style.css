@@ -1,0 +1,20 @@
+:root{--bg:#0f1115;--surface:#1a1d23;--surface2:#222732;--border:#2a2f3a;--text:#e6e8ec;--muted:#9aa0aa;--accent:#0a84ff;--accent2:#30d158;--amber:#ffd60a;--danger:#ff453a}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+input,select,textarea,button{font-family:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Portrait lock - blocker for touch devices in landscape */
+@media (orientation:landscape) and (pointer:coarse) {
+    #orientation-blocker {
+        display:flex !important;
+        position:fixed;inset:0;z-index:99999;
+        background:#0f1115;color:#e6e8ec;
+        flex-direction:column;
+        align-items:center;justify-content:center;
+        font-size:1.1rem;padding:2rem;text-align:center
+    }
+    #app { display:none !important }
+}
+#orientation-blocker { display:none }
