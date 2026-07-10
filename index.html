@@ -102,10 +102,15 @@
                     <div class="text-lg font-bold">{{ state.settings.shopName || 'BarberHub' }}</div>
                     <div v-if="state.currentScreen==='dashboardScreen'" class="text-xs text-muted">{{ todayDisplay }}</div>
                 </div>
-                <button @click="go('accountScreen')"
-                    class="w-[38px] h-[38px] rounded-full bg-surface2 border border-border text-[#e6e8ec] text-base font-bold flex items-center justify-center cursor-pointer active:scale-95">
-                    {{ sessionInitial }}
-                </button>
+                <div class="flex items-center gap-1.5">
+                    <button @click="go('bookingScreen')"
+                        class="w-[38px] h-[38px] rounded-full bg-accent text-white text-xl font-bold flex items-center justify-center cursor-pointer active:scale-95" v-html="ICONS.plus">
+                    </button>
+                    <button @click="go('accountScreen')"
+                        class="w-[38px] h-[38px] rounded-full bg-surface2 border border-border text-[#e6e8ec] text-base font-bold flex items-center justify-center cursor-pointer active:scale-95">
+                        {{ sessionInitial }}
+                    </button>
+                </div>
             </div>
 
             <!-- Dashboard -->
@@ -130,7 +135,6 @@
                         <button @click="doShare(b)" class="px-3.5 py-2.5 rounded-xl bg-surface2 text-[#e6e8ec] text-sm border border-border cursor-pointer active:scale-95">Bagikan</button>
                     </div>
                 </div>
-                <button @click="go('bookingScreen')" class="fixed bottom-[90px] right-4 w-11 h-11 rounded-full bg-accent text-white text-2xl shadow-lg border-0 cursor-pointer flex items-center justify-center z-30 active:scale-95">+</button>
             </div>
 
             <!-- Schedule -->
@@ -160,7 +164,6 @@
                         </template>
                     </div>
                 </div>
-                <button @click="go('bookingScreen')" class="fixed bottom-[90px] right-4 w-11 h-11 rounded-full bg-accent text-white text-2xl shadow-lg border-0 cursor-pointer flex items-center justify-center z-30 active:scale-95">+</button>
             </div>
 
             <!-- Reports -->
